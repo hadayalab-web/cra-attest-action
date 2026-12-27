@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ["20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Run unit and CLI tests
+        run: node --test test/*.test.mjs
+
+  dogfood-action:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Generate ephemeral keypair and run composite action
+        id: keygen
+        run: |
+          node bin/cra-attest.mjs keygen --out-dir "${RUNNER_TEMP}/cra-keys" --key-id ci-dogfood-k1
+          PRIV_JWK=$(tr -d '\n' < "${RUNNER_TEMP}/cra-keys/private.jwk.json")
+          echo "::add-mask::${PRIV_JWK}"
+          echo "priv_jwk=${PRIV_JWK}" >> "${GITHUB_OUTPUT}"
+      - uses: ./
+        id: attest
+        with:
+          input: test/fixtures/sample.cdx.json
+          format: cyclonedx
+          app-name: ci-dogfood
+          private-jwk: ${{ steps.keygen.outputs.priv_jwk }}
+          key-id: ci-dogfood-k1
+          public-jwk-path: ${{ runner.temp }}/cra-keys/public.jwk.json
+          output-sbom: ${{ runner.temp }}/dogfood.signed.cdx.json
+          output-report: ${{ runner.temp }}/dogfood.report.json
+      - name: Assert pinned signature score and clean output
+        run: |
+          echo "Score=${{ steps.attest.outputs.score }} Grade=${{ steps.attest.outputs.grade }}"
+          node -e "const r=require('fs').readFileSync(process.argv[1],'utf8'); const j=JSON.parse(r); const s=j.checks.find(c=>c.id==='dsse_signature'); if(s.points!==15) throw new Error('Expected 15/15 pinned signature, got '+s.points);" "${{ runner.temp }}/dogfood.report.json"

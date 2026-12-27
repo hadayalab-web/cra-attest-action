@@ -1,0 +1,120 @@
+name: "CRA Attest (MIT)"
+description: "Generate PII-scrubbed CycloneDX 1.6 SBOMs, sign locally with DSSEv1 PAE Ed25519, score EU CRA Article 14 / Annex VII gaps, and diff CISA KEV / OSV.dev feeds."
+author: "Hajime Chiba / AIO Media LLC"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  input:
+    description: "Path to package-lock.json, requirements.txt, go.mod, Cargo.lock, or CycloneDX JSON."
+    required: true
+  format:
+    description: "Input format (auto, package-lock, requirements, go-mod, cargo-lock, cyclonedx)."
+    required: false
+    default: "auto"
+  app-name:
+    description: "Logical application name placed in SBOM metadata (no local paths)."
+    required: false
+    default: "application"
+  output-sbom:
+    description: "Path to write the PII-scrubbed CycloneDX 1.6 JSON artifact."
+    required: false
+    default: "sbom.cdx.json"
+  output-report:
+    description: "Path to write the deterministic CRA gap score report JSON."
+    required: false
+    default: "cra-gap-report.json"
+  private-jwk:
+    description: "Optional Ed25519 private JWK JSON string from GitHub Secrets. Signing runs 100% locally on this runner; the key is never uploaded."
+    required: false
+    default: ""
+  key-id:
+    description: "Optional key identifier (kid) for DSSEv1 Ed25519 signatures."
+    required: false
+    default: ""
+  public-jwk-path:
+    description: "Optional path to pinned Ed25519 public JWK JSON for full 15/15 signature scoring."
+    required: false
+    default: ""
+  live-kev:
+    description: "Set to 'true' to fetch CISA KEV read-only catalog for 24h diff triage."
+    required: false
+    default: "false"
+  live-osv:
+    description: "Set to 'true' to query OSV.dev batch API (CC-BY 4.0) with package purls only."
+    required: false
+    default: "false"
+  output-draft-md:
+    description: "Optional path to write ENISA 24h early-warning Markdown draft (never auto-filed)."
+    required: false
+    default: ""
+
+outputs:
+  score:
+    description: "Deterministic EU CRA gap score (0-100)."
+    value: ${{ steps.run.outputs.score }}
+  grade:
+    description: "Deterministic grade (A-F)."
+    value: ${{ steps.run.outputs.grade }}
+  sbom-path:
+    description: "Generated CycloneDX 1.6 JSON path."
+    value: ${{ steps.run.outputs.sbom-path }}
+  report-path:
+    description: "Generated CRA gap report JSON path."
+    value: ${{ steps.run.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run CRA Attest CLI
+      id: run
+      shell: bash
+      env:
+        CRA_VAULT_PRIVATE_JWK: ${{ inputs.private-jwk }}
+        INPUT_PATH: ${{ inputs.input }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        APP_NAME: ${{ inputs.app-name }}
+        OUTPUT_SBOM: ${{ inputs.output-sbom }}
+        OUTPUT_REPORT: ${{ inputs.output-report }}
+        KEY_ID: ${{ inputs.key-id }}
+        PUBLIC_JWK_PATH: ${{ inputs.public-jwk-path }}
+        LIVE_KEV: ${{ inputs.live-kev }}
+        LIVE_OSV: ${{ inputs.live-osv }}
+        OUTPUT_DRAFT_MD: ${{ inputs.output-draft-md }}
+      run: |
+        set -euo pipefail
+        node "${{ github.action_path }}/bin/cra-attest.mjs" generate \
+          --input "${INPUT_PATH}" \
+          --format "${INPUT_FORMAT}" \
+          --name "${APP_NAME}" \
+          --out "${OUTPUT_SBOM}"
+
+        if [ -n "${CRA_VAULT_PRIVATE_JWK}" ]; then
+          SIGN_ARGS=(--input "${OUTPUT_SBOM}" --out "${OUTPUT_SBOM}")
+          if [ -n "${KEY_ID}" ]; then
+            SIGN_ARGS+=(--key-id "${KEY_ID}")
+          fi
+          node "${{ github.action_path }}/bin/cra-attest.mjs" sign "${SIGN_ARGS[@]}"
+        fi
+
+        SCORE_ARGS=(--input "${OUTPUT_SBOM}" --format cyclonedx --out "${OUTPUT_REPORT}")
+        if [ -n "${PUBLIC_JWK_PATH}" ]; then
+          SCORE_ARGS+=(--pub-key "${PUBLIC_JWK_PATH}")
+        fi
+        node "${{ github.action_path }}/bin/cra-attest.mjs" score "${SCORE_ARGS[@]}"
+
+        if [ "${LIVE_KEV}" = "true" ] || [ "${LIVE_OSV}" = "true" ]; then
+          CHECK_ARGS=(--input "${OUTPUT_SBOM}")
+          if [ "${LIVE_KEV}" = "true" ]; then CHECK_ARGS+=(--live-kev); fi
+          if [ "${LIVE_OSV}" = "true" ]; then CHECK_ARGS+=(--live-osv); fi
+          if [ -n "${OUTPUT_DRAFT_MD}" ]; then CHECK_ARGS+=(--out-draft-md "${OUTPUT_DRAFT_MD}"); fi
+          node "${{ github.action_path }}/bin/cra-attest.mjs" check-feeds "${CHECK_ARGS[@]}"
+        fi
+
+        SCORE=$(node -e "const r=require('fs').readFileSync(process.argv[1],'utf8'); console.log(JSON.parse(r).score);" "${OUTPUT_REPORT}")
+        GRADE=$(node -e "const r=require('fs').readFileSync(process.argv[1],'utf8'); console.log(JSON.parse(r).grade);" "${OUTPUT_REPORT}")
+        echo "score=${SCORE}" >> "${GITHUB_OUTPUT}"
+        echo "grade=${GRADE}" >> "${GITHUB_OUTPUT}"
+        echo "sbom-path=${OUTPUT_SBOM}" >> "${GITHUB_OUTPUT}"
+        echo "report-path=${OUTPUT_REPORT}" >> "${GITHUB_OUTPUT}"

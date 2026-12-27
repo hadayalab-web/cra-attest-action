@@ -1,0 +1,74 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:11111111-2222-4333-a444-555555555555",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-27T00:00:00Z",
+    "authors": [
+      {
+        "name": "Alice Developer",
+        "email": "alice.dev@acme-internal.example"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "app-demo",
+      "name": "C:\\Users\\alice\\repos\\eu-billing-api",
+      "version": "1.2.0"
+    },
+    "properties": [
+      {
+        "name": "git:committer_email",
+        "value": "alice.dev@acme-internal.example"
+      },
+      {
+        "name": "build:cwd",
+        "value": "/home/alice/build/eu-billing-api"
+      },
+      {
+        "name": "cra:retention_requirement_years",
+        "value": "10"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/express@4.21.2",
+      "name": "express",
+      "version": "4.21.2",
+      "purl": "pkg:npm/express@4.21.2",
+      "supplier": {
+        "name": "npm registry (registry.npmjs.org)"
+      },
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "id": "CVE-2026-99999",
+      "source": {
+        "name": "NVD",
+        "url": "https://nvd.nist.gov"
+      },
+      "analysis": {
+        "state": "not_affected",
+        "justification": "code_not_reachable",
+        "detail": "Built by alice@acme-internal.example at /home/alice/src"
+      }
+    }
+  ]
+}

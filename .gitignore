@@ -1,0 +1,9 @@
+node_modules/
+*.log
+local-keys/
+cra-keys/
+sbom.cdx.json
+sbom.signed.cdx.json
+cra-gap-report.json
+enisa-draft.*
+.DS_Store

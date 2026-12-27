@@ -1,0 +1,31 @@
+{
+  "name": "cra-attest-action",
+  "version": "0.1.0",
+  "description": "Zero-dependency EU CRA (Regulation (EU) 2024/2847) CycloneDX 1.6 SBOM generator, client-side DSSEv1 PAE Ed25519 signer/verifier, Article 14 / Annex VII gap scorer, and read-only CISA KEV / OSV.dev 24h diff triage CLI.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./src/index.mjs",
+  "bin": {
+    "cra-attest": "./bin/cra-attest.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "eu-cra",
+    "cyclonedx",
+    "sbom",
+    "dsse",
+    "ed25519",
+    "cisa-kev",
+    "osv",
+    "enisa",
+    "annex-vii"
+  ]
+}
