@@ -1,7 +1,5 @@
 # CRA Attest (`core-oss`, MIT)
 
-> **Free 3-Second Browser Checker (Zero Uploads, Zero Private Keys):** [https://craattest.com/#checker](https://craattest.com/#checker) *(pre-launch placeholder domain)*
-
 Zero-dependency Node.js (>=20) CLI, library, and GitHub Action for **EU Cyber Resilience Act (Regulation (EU) 2024/2847)** technical evidence preparation:
 
 - **Deterministic Lockfile Ingestion**: `package-lock.json` (npm v2/v3, plus v1 fallback), `requirements.txt` (PyPI), `go.mod` (Go modules), `Cargo.lock` (Rust Cargo), and existing `CycloneDX 1.6` JSON.
